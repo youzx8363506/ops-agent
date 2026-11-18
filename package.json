@@ -1,0 +1,15 @@
+{
+  "name": "newsmes-ops-monitor-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "NewsMES 运维监控的企业微信连接测试工具",
+  "type": "module",
+  "scripts": {
+    "test:wecom": "node tools/wecom-test.mjs",
+    "start:wecom": "node tools/wecom-bridge.mjs",
+    "check:wecom": "node --check tools/wecom-test.mjs && node --check tools/wecom-bridge.mjs"
+  },
+  "dependencies": {
+    "@wecom/aibot-node-sdk": "1.0.6"
+  }
+}

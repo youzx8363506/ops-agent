@@ -1,0 +1,136 @@
+{
+  "agent": {
+    "name": "newsmes-monitor",
+    "poll_interval_seconds": 1,
+    "config_reload_seconds": 2,
+    "data_dir": "./data",
+    "log_file": "./logs/agent.log",
+    "log_level": "INFO"
+  },
+  "dashboard": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "incidents": {
+    "repeat_after_seconds": 300,
+    "notify_recovery": true,
+    "max_detail_characters": 12000
+  },
+  "llm": {
+    "enabled": false,
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-4.1-mini",
+    "api_key_env": "LLM_API_KEY",
+    "timeout_seconds": 30,
+    "minimum_severity": "warning"
+  },
+  "notifications": {
+    "dingtalk": {
+      "enabled": false,
+      "webhook_env": "DINGTALK_WEBHOOK_URL",
+      "secret_env": "DINGTALK_WEBHOOK_SECRET",
+      "keyword": "运维告警",
+      "timeout_seconds": 10,
+      "send_recovery": true,
+      "send_analysis_followup": true
+    },
+    "wecom": {
+      "enabled": false,
+      "bridge_url": "http://127.0.0.1:8786/notify",
+      "token_env": "WECOM_BRIDGE_TOKEN",
+      "keyword": "NewsMES 运维告警",
+      "timeout_seconds": 10,
+      "send_recovery": true,
+      "send_analysis_followup": true
+    }
+  },
+  "checks": [
+    {
+      "id": "newsmes-frontend-process",
+      "name": "NewsMES 前端进程",
+      "type": "process",
+      "enabled": false,
+      "interval_seconds": 10,
+      "name_contains": "node.exe",
+      "cmdline_contains": "newsmes",
+      "minimum_count": 1,
+      "severity": "critical"
+    },
+    {
+      "id": "newsmes-frontend",
+      "name": "NewsMES 前端",
+      "type": "http",
+      "enabled": false,
+      "interval_seconds": 15,
+      "url": "http://127.0.0.1:3000/",
+      "method": "GET",
+      "timeout_seconds": 5,
+      "expected_status": [200, 399],
+      "severity": "critical"
+    },
+    {
+      "id": "newsmes-backend-health",
+      "name": "NewsMES 后端健康检查",
+      "type": "http",
+      "enabled": false,
+      "interval_seconds": 10,
+      "url": "http://127.0.0.1:8080/health",
+      "timeout_seconds": 5,
+      "expected_status": [200, 299],
+      "severity": "critical"
+    },
+    {
+      "id": "newsmes-backend-port",
+      "name": "NewsMES 后端端口",
+      "type": "tcp",
+      "enabled": false,
+      "interval_seconds": 10,
+      "host": "127.0.0.1",
+      "port": 8080,
+      "timeout_seconds": 3,
+      "severity": "critical"
+    },
+    {
+      "id": "newsmes-process",
+      "name": "NewsMES 后端进程",
+      "type": "process",
+      "enabled": false,
+      "interval_seconds": 10,
+      "name_contains": "dotnet",
+      "cmdline_contains": "newsmes",
+      "minimum_count": 1,
+      "severity": "critical"
+    },
+    {
+      "id": "newsmes-error-log",
+      "name": "NewsMES 错误日志",
+      "type": "log",
+      "enabled": false,
+      "interval_seconds": 5,
+      "path": "./logs/newsmes.log",
+      "encoding": "utf-8",
+      "start_at_end": true,
+      "patterns": [
+        "(?i)exception",
+        "(?i)error",
+        "(?i)fatal",
+        "HTTP\\s+5\\d\\d"
+      ],
+      "exclude_patterns": [],
+      "maximum_matches": 20,
+      "severity": "warning"
+    },
+    {
+      "id": "server-resources",
+      "name": "服务器资源",
+      "type": "system",
+      "enabled": true,
+      "interval_seconds": 30,
+      "cpu_percent": 90,
+      "memory_percent": 90,
+      "disk_percent": 90,
+      "disk_path": ".",
+      "severity": "warning"
+    }
+  ]
+}
