@@ -16,6 +16,11 @@
     "notify_recovery": true,
     "max_detail_characters": 12000
   },
+  "event_ingestion": {
+    "enabled": true,
+    "require_token": false,
+    "token_env": "OPS_AGENT_EVENT_TOKEN"
+  },
   "llm": {
     "enabled": false,
     "base_url": "https://api.openai.com/v1",

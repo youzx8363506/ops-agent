@@ -52,6 +52,33 @@ $env:DINGTALK_WEBHOOK_SECRET = "SEC 开头的加签密钥"
 
 第一阶段只负责监控、分析和通知，不会自动修改代码、提交或部署。
 
+## NewsMES 内部异常上报
+
+进程、端口和健康检查无需改造 NewsMES。对于“进程仍然存活，但内部代码抛出异常”的情况，Agent 提供 `POST /api/events`：
+
+```json
+{
+  "source": "newsmes-backend",
+  "environment": "production",
+  "severity": "critical",
+  "title": "数据库查询失败",
+  "message": "SQL Server 连接超时",
+  "exception_type": "SqlException",
+  "stack": "完整堆栈",
+  "trace_id": "请求追踪号",
+  "request_path": "/api/orders",
+  "occurred_at": "2026-11-18T16:00:00+08:00",
+  "fingerprint": "可选的稳定去重键",
+  "tags": {"module": "orders"}
+}
+```
+
+NewsMES 后端应在全局异常处理中间件中异步投递，使用很短的超时；投递失败只记本地日志，不能影响原业务响应。前端的 `window.onerror` 和 `unhandledrejection` 先发给 NewsMES 后端，再由后端统一投递，避免浏览器直接访问运维接口。
+
+接口默认只跟随控制台监听本机地址。跨机器部署时，应把 Agent 放在受控内网并将 `event_ingestion.require_token` 改为 `true`，然后在双方设置相同的 `OPS_AGENT_EVENT_TOKEN` 环境变量，请勿把令牌写进代码或 Git。
+
+ASP.NET Core 后端、浏览器前端、去重键和安全配置建议见 [NewsMES 接入 Agent](docs/newsmes-integration.md)。
+
 ### 企业微信智能机器人主动推送
 
 Bot ID/Secret 模式使用企业微信官方 WebSocket 长连接 SDK。由于企业微信主动群发需要先取得群聊 `chatid`，项目带有一个只监听本机的桥接服务。凭证只从环境变量读取，不写入仓库：

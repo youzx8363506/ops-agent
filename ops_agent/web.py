@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import logging
+import hmac
+import os
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -115,6 +117,15 @@ class DashboardServer:
                     raise ValueError("请求内容超过 1 MB")
                 return json.loads(self.rfile.read(length).decode("utf-8"))
 
+            def _event_authorized(self) -> bool:
+                event_config = owner.config.snapshot().get("event_ingestion", {})
+                token_env = str(event_config.get("token_env", "OPS_AGENT_EVENT_TOKEN"))
+                expected = os.environ.get(token_env, "")
+                if not expected:
+                    return not event_config.get("require_token", False)
+                supplied = self.headers.get("Authorization", "")
+                return hmac.compare_digest(supplied, f"Bearer {expected}")
+
             def do_GET(self) -> None:
                 path = urlparse(self.path).path
                 if path == "/":
@@ -152,9 +163,20 @@ class DashboardServer:
                     elif path == "/api/checks/run":
                         owner.engine.force_run()
                         self._json({"ok": True})
+                    elif path == "/api/events":
+                        event_config = owner.config.snapshot().get("event_ingestion", {})
+                        if not event_config.get("enabled", True):
+                            self._json({"error": "应用事件入口已关闭"}, HTTPStatus.SERVICE_UNAVAILABLE)
+                        elif not self._event_authorized():
+                            self._json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                        else:
+                            payload = self._body()
+                            if not isinstance(payload, dict):
+                                raise ValueError("事件内容必须是 JSON 对象")
+                            self._json(owner.engine.incidents.ingest_event(payload), HTTPStatus.ACCEPTED)
                     else:
                         self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
-                except ConfigError as exc:
+                except (ConfigError, ValueError, json.JSONDecodeError) as exc:
                     self._json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         return Handler

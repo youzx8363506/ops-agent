@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import itertools
+import hashlib
 import logging
 import threading
 import time
@@ -35,6 +36,45 @@ class IncidentManager:
 
     def close(self) -> None:
         self._executor.shutdown(wait=False, cancel_futures=True)
+
+    def ingest_event(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Convert an application-reported error into a normal transient incident."""
+        source = str(payload.get("source") or "newsmes").strip()[:100]
+        title = str(payload.get("title") or payload.get("exception_type") or "应用内部异常").strip()
+        message = str(payload.get("message") or "未提供异常信息").strip()
+        severity = str(payload.get("severity") or "warning").lower()
+        if severity not in SEVERITY_ORDER:
+            raise ValueError("severity 必须是 info、warning 或 critical")
+        fingerprint_source = str(
+            payload.get("fingerprint")
+            or "|".join((source, title, str(payload.get("exception_type") or "")))
+        )
+        digest = hashlib.sha256(fingerprint_source.encode("utf-8")).hexdigest()[:16]
+        summary = f"{title}：{message}"[:2000]
+        details = {
+            "source": source,
+            "environment": str(payload.get("environment") or "unknown")[:100],
+            "exception_type": str(payload.get("exception_type") or "")[:200],
+            "message": message[:8000],
+            "stack": str(payload.get("stack") or "")[:16000],
+            "trace_id": str(payload.get("trace_id") or "")[:200],
+            "request_path": str(payload.get("request_path") or "")[:2000],
+            "occurred_at": str(payload.get("occurred_at") or "")[:100],
+            "tags": payload.get("tags") if isinstance(payload.get("tags"), dict) else {},
+            "fingerprint": digest,
+        }
+        result = CheckResult(
+            check_id=f"application-event:{source}:{digest}",
+            name=f"{source} 内部异常",
+            check_type="application_event",
+            status=severity,
+            summary=summary,
+            details=details,
+            severity=severity,
+            transient=True,
+        )
+        self.handle(result)
+        return {"accepted": True, "fingerprint": digest}
 
     def handle(self, result: CheckResult) -> None:
         with self._lock:
